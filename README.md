@@ -4,8 +4,9 @@ A small Java API for plugins that want to work with NexusAntiXRay: ask whether a
 switch the filter off for a player, read the mining statistics of the x-ray detection (the running numbers and the
 totals stored across restarts), and listen to its events (alerts, bait veins, bypass changes, self-throttling).
 
-- API version: **1.0.0** (first shipped with NexusAntiXRay 1.3.0)
-- Java 8 or newer, Spigot, Paper, Purpur and Folia
+- API version: **1.1.0** (NexusAntiXRay 1.4.0; 1.0.0 shipped with NexusAntiXRay 1.3.0), see [Versioning](#versioning)
+- Java 8 or newer, Spigot, Paper, Purpur and Folia; with NexusAntiXRay 1.4.0 Minecraft 1.8.8 to 26.3 (PaperSpigot on
+  1.8.8), before 1.4.0 only 1.18 and newer
 - Package: `de.nexus.antixray.api` (events in `de.nexus.antixray.api.event`)
 - Download: [Releases](https://github.com/TDSTOS/NexusAntiXRay-API/releases)
 - Javadoc: [tdstos.github.io/NexusAntiXRay-API](https://tdstos.github.io/NexusAntiXRay-API/)
@@ -27,12 +28,12 @@ enum (`AntiXRayFeature`) and four Bukkit events. Everything else inside the Nexu
 
 ## Getting the jar
 
-Download `NexusAntiXRay-API-1.0.0.jar` from the
+Download `NexusAntiXRay-API-1.1.0.jar` from the
 [Releases page](https://github.com/TDSTOS/NexusAntiXRay-API/releases). Next to it you find
-`NexusAntiXRay-API-1.0.0-sources.jar` and `NexusAntiXRay-API-1.0.0-javadoc.jar`; attach them in your IDE to get the
+`NexusAntiXRay-API-1.1.0-sources.jar` and `NexusAntiXRay-API-1.1.0-javadoc.jar`; attach them in your IDE to get the
 documentation while you type. The same Javadoc is online at
 [tdstos.github.io/NexusAntiXRay-API](https://tdstos.github.io/NexusAntiXRay-API/), one folder per API version
-(for example `/1.0.0/`).
+(for example `/1.1.0/`).
 
 You only compile against this jar. **Do not put it into your own plugin jar.** At runtime the classes come from the
 NexusAntiXRay plugin itself. If you shade a copy into your plugin, your copy is a different set of classes on current
@@ -51,7 +52,7 @@ Put the jar into a folder of your project, for example `libs/`.
 
 ```groovy
 dependencies {
-    compileOnly files('libs/NexusAntiXRay-API-1.0.0.jar')
+    compileOnly files('libs/NexusAntiXRay-API-1.1.0.jar')
 }
 ```
 
@@ -59,7 +60,7 @@ Kotlin DSL:
 
 ```kotlin
 dependencies {
-    compileOnly(files("libs/NexusAntiXRay-API-1.0.0.jar"))
+    compileOnly(files("libs/NexusAntiXRay-API-1.1.0.jar"))
 }
 ```
 
@@ -73,16 +74,16 @@ Either point Maven at the file:
 <dependency>
     <groupId>de.nexus.antixray</groupId>
     <artifactId>nexusantixray-api</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <scope>system</scope>
-    <systemPath>${project.basedir}/libs/NexusAntiXRay-API-1.0.0.jar</systemPath>
+    <systemPath>${project.basedir}/libs/NexusAntiXRay-API-1.1.0.jar</systemPath>
 </dependency>
 ```
 
 or install it into your local repository once
 
 ```
-mvn install:install-file -Dfile=libs/NexusAntiXRay-API-1.0.0.jar -DgroupId=de.nexus.antixray -DartifactId=nexusantixray-api -Dversion=1.0.0 -Dpackaging=jar
+mvn install:install-file -Dfile=libs/NexusAntiXRay-API-1.1.0.jar -DgroupId=de.nexus.antixray -DartifactId=nexusantixray-api -Dversion=1.1.0 -Dpackaging=jar
 ```
 
 and depend on it with scope `provided`:
@@ -91,7 +92,7 @@ and depend on it with scope `provided`:
 <dependency>
     <groupId>de.nexus.antixray</groupId>
     <artifactId>nexusantixray-api</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -157,6 +158,12 @@ is running, or the API classes in use are a shaded copy; in that case the messag
 `get()` can only explain a problem while the API classes can be loaded. If NexusAntiXRay is not installed, or disabled
 itself during startup, there is no `IllegalStateException` to catch: you get the `NoClassDefFoundError` described under
 [plugin.yml](#pluginyml). The `isPluginEnabled` check shown there covers both.
+
+On a server version that NexusAntiXRay does not protect (yet), and on hybrid servers (Forge, NeoForge, Fabric), the
+plugin stays enabled but inactive: it hides nothing and its `/nax` command says why. Since NexusAntiXRay 1.4.0 it
+still registers an API there, so `isPluginEnabled` and `get()` work as usual. That instance reports the truth:
+`isFeatureAvailable` and `isFeatureActive` are `false` for every feature, and the other methods return the neutral
+values of the row "inactive" in [What happens when ...](#what-happens-when-).
 
 The instance is also registered with Bukkit's services manager. This variant returns `null` instead of throwing:
 
@@ -256,6 +263,27 @@ if (!api.isFeatureActive(AntiXRayFeature.HIDE_BLOCKS, world)) {
 
 The answer is about the world. For one player a feature is at work if `isFeatureActive(feature, world)` is `true` and
 `isBypassed(player)` is `false`.
+
+Since API 1.1.0 the method is also `false` when the feature cannot work on the Minecraft version of the server, even
+if `config.yml` switches it on. `isFeatureAvailable` tells you which of the two applies. With API 1.0.0 it only
+reported the switch.
+
+### isFeatureAvailable
+
+*Since API 1.1.0.* Can a feature work on this server at all, whatever `config.yml` says? Some features depend on the
+Minecraft version of the server. On a version that NexusAntiXRay does not protect (yet), or where a feature needs
+something the version lacks, the feature stays off even when it is switched on. For example, `LIGHT_MASKING` is not
+available before Minecraft 1.14.
+
+```java
+if (api.isApiAtLeast(1, 1) && !api.isFeatureAvailable(AntiXRayFeature.LIGHT_MASKING)) {
+    // this server version cannot mask light - no need to offer the option
+}
+```
+
+The answer is the same for every world and does not change while the server runs. Whether the feature is switched on
+in a world is `isFeatureActive`. On a server with NexusAntiXRay older than 1.4.0 (API 1.0.0) the method does not exist:
+check `isApiAtLeast(1, 1)` first.
 
 ### isHidden
 
@@ -490,7 +518,9 @@ often gone before the event. If you need the last state of a leaving player, rem
 Called when the self-throttling (`performance.auto-throttle` in the config of NexusAntiXRay, off by default) changes
 its level. Not cancellable. Level 0 means no throttling; a higher level means NexusAntiXRay checks less often, so
 hidden things are revealed and hidden again a little later. Hiding, fake veins and light masking stay the same in every
-level. Today the highest level is 1; later versions may add levels, so test with `> 0`.
+level. Level 2 in addition re-hides revealed ores and tiles in rounds at most once a second. The highest level is 1
+in NexusAntiXRay 1.3.0 (API 1.0.0) and 2 from NexusAntiXRay 1.4.0 (API 1.1.0); later versions may add levels, so test
+with `> 0`.
 
 ```java
 @EventHandler
@@ -548,10 +578,12 @@ handler on Folia runs on the global region thread: it may not touch players, ent
 | player is bypassed | `true` | works | `false`, from the moment of the change | `true`, no visible effect | nothing new is counted | as above |
 | statistics storage off (`xray-detection.storage.enabled: false`, or the file could not be opened) | as usual | as usual | as usual | as usual | as usual | `null`, at once |
 | NexusAntiXRay disabled while the server runs, instance kept | `false` | `false` | `false` | `false` | `null` | `null`, at once; requests still waiting complete with `null` |
+| NexusAntiXRay inactive (server version not protected, hybrid server; since 1.4.0) | `false` | `false`, nothing changes | `false` | `false` | `null` | `null`, at once |
 | NexusAntiXRay not installed, or disabled itself during startup | no API class can be loaded: `NoClassDefFoundError`, see [plugin.yml](#pluginyml) | | | | | |
 
-`isFeatureActive` is `false` for every feature in a world listed under `worlds.disabled` and after NexusAntiXRay was
-disabled.
+`isFeatureActive` is `false` for every feature in a world listed under `worlds.disabled`, for a feature that is not
+available on the server version (see `isFeatureAvailable`) and after NexusAntiXRay was disabled. `isFeatureAvailable`
+does not depend on worlds or players; while NexusAntiXRay is inactive and after it was disabled it is `false`.
 
 `null` arguments are rejected with an `IllegalArgumentException`, by `loadStats` too (at the call, not in the future).
 Apart from that the methods do not throw. If NexusAntiXRay fails internally, it logs the problem and returns the
@@ -575,3 +607,10 @@ What that means for your code:
 - Enums may get new constants. Give every `switch` over `AntiXRayFeature`, `BypassChangeEvent.Cause` or the enums of
   `ThrottleLevelChangeEvent` a `default` branch.
 - The event constructors are public because Bukkit events are plain classes, but only NexusAntiXRay calls them.
+
+### Versions
+
+| API | Plugin | Changes |
+|---|---|---|
+| 1.1.0 | 1.4.0 | New: `isFeatureAvailable(AntiXRayFeature)`. `isFeatureActive` is now also `false` for a feature that cannot work on the server version (before: the switch only). An inactive NexusAntiXRay (server version not protected) registers an API that reports nothing as available. |
+| 1.0.0 | 1.3.0 | First version. |
